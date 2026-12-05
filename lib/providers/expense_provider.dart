@@ -21,6 +21,64 @@ class ExpenseProvider with ChangeNotifier {
   double get totalExpenses => _expenses.fold(0, (sum, expense) => sum + expense.amount);
   double get remainingBudget => (_budget?.amount ?? 0) - totalExpenses;
 
+
+DateTime get _today {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month, now.day);
+}
+
+double get dailyExpenses {
+  return _expenses
+      .where((expense) =>
+          expense.date.year == _today.year &&
+          expense.date.month == _today.month &&
+          expense.date.day == _today.day)
+      .fold(0.0, (sum, expense) => sum + expense.amount);
+}
+
+double get monthlyExpenses {
+  final now = DateTime.now();
+
+  return _expenses
+      .where((expense) =>
+          expense.date.year == now.year &&
+          expense.date.month == now.month)
+      .fold(0.0, (sum, expense) => sum + expense.amount);
+}
+
+double get remainingDailyLimit {
+  return (_budget?.dailyLimit ?? 0) - dailyExpenses;
+}
+
+double get remainingMonthlyLimit {
+  return (_budget?.amount ?? 0) - monthlyExpenses;
+}
+
+double get dailyProgress {
+  final limit = _budget?.dailyLimit ?? 0;
+  if (limit <= 0) return 0;
+
+  return (dailyExpenses / limit).clamp(0.0, 1.0);
+}
+
+double get monthlyProgress {
+  final limit = _budget?.amount ?? 0;
+  if (limit <= 0) return 0;
+
+  return (monthlyExpenses / limit).clamp(0.0, 1.0);
+}
+
+bool get isDailyLimitExceeded {
+  final limit = _budget?.dailyLimit ?? 0;
+  return limit > 0 && dailyExpenses > limit;
+}
+
+bool get isMonthlyLimitExceeded {
+  final limit = _budget?.amount ?? 0;
+  return limit > 0 && monthlyExpenses > limit;
+}
+
+
   ExpenseProvider() {
     _authSubscription = _auth.authStateChanges().listen(_handleAuthChanged);
   }

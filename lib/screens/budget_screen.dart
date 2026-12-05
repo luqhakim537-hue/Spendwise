@@ -20,14 +20,22 @@ class BudgetScreen extends StatefulWidget {
 
 class _BudgetScreenState extends State<BudgetScreen> {
   final _amountController = TextEditingController();
+  final _dailyController = TextEditingController();
 
   void _syncBudgetAmount() {
-    final expenseProvider = context.read<ExpenseProvider>();
-    final budgetText = expenseProvider.budget?.amount.toString() ?? '';
-    if (_amountController.text != budgetText) {
-      _amountController.text = budgetText;
-    }
+  final expenseProvider = context.read<ExpenseProvider>();
+
+  final budgetText = expenseProvider.budget?.amount.toString() ?? '';
+  final dailyText = expenseProvider.budget?.dailyLimit.toString() ?? '';
+
+  if (_amountController.text != budgetText) {
+    _amountController.text = budgetText;
   }
+
+  if (_dailyController.text != dailyText) {
+    _dailyController.text = dailyText;
+  }
+}
 
   @override
   void initState() {
@@ -36,10 +44,11 @@ class _BudgetScreenState extends State<BudgetScreen> {
   }
 
   @override
-  void dispose() {
-    _amountController.dispose();
-    super.dispose();
-  }
+void dispose() {
+  _amountController.dispose();
+  _dailyController.dispose();
+  super.dispose();
+}
 
   @override
   Widget build(BuildContext context) {
@@ -70,11 +79,31 @@ class _BudgetScreenState extends State<BudgetScreen> {
         padding: const EdgeInsets.all(16.0),
         child: Column(
           children: [
-            TextField(
-              controller: _amountController,
-              decoration: const InputDecoration(labelText: 'Monthly Budget Amount'),
-              keyboardType: TextInputType.number,
-            ),
+            
+TextField(
+  controller: _dailyController,
+  decoration: const InputDecoration(
+    labelText: 'Daily Spending Limit',
+    prefixText: 'RM ',
+  ),
+  keyboardType: const TextInputType.numberWithOptions(
+    decimal: true,
+  ),
+),
+
+const SizedBox(height: 20),
+
+TextField(
+  controller: _amountController,
+  decoration: const InputDecoration(
+    labelText: 'Monthly Spending Limit',
+    prefixText: 'RM ',
+  ),
+  keyboardType: const TextInputType.numberWithOptions(
+    decimal: true,
+  ),
+),
+
             const SizedBox(height: 20),
             ElevatedButton(
               onPressed: _setBudget,
@@ -116,25 +145,41 @@ class _BudgetScreenState extends State<BudgetScreen> {
     Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => target));
   }
 
-  Future<void> _setBudget() async {
-    final amount = double.tryParse(_amountController.text) ?? 0;
-    if (amount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please enter a valid amount')));
-      return;
-    }
+  
+Future<void> _setBudget() async {
+  final amount = double.tryParse(_amountController.text);
+  final daily = double.tryParse(_dailyController.text);
 
-    final budget = Budget(
-      amount: amount,
-      startDate: DateTime.now(),
-      endDate: DateTime.now().add(const Duration(days: 30)),
+  if (amount == null || daily == null ||
+      amount <= 0 || daily <= 0) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Please enter valid daily and monthly limits'),
+      ),
     );
-
-    await context.read<ExpenseProvider>().setBudget(budget);
-    if (!context.mounted) return;
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (_) => const HomeScreen()),
-      (route) => false,
-    );
+    return;
   }
+
+  final budget = Budget(
+    amount: amount,
+    dailyLimit: daily,
+    startDate: DateTime.now(),
+    endDate: DateTime.now().add(
+      const Duration(days: 30),
+    ),
+  );
+
+  await context.read<ExpenseProvider>().setBudget(budget);
+
+  if (!context.mounted) return;
+
+  Navigator.pushAndRemoveUntil(
+    context,
+    MaterialPageRoute(
+      builder: (_) => const HomeScreen(),
+    ),
+    (route) => false,
+  );
+}
+
 }

@@ -49,6 +49,87 @@ class _HomeScreenState extends State<HomeScreen> {
                   _buildSummaryCard('Remaining Budget', '\$${expenseProvider.remainingBudget.toStringAsFixed(2)}'),
                 ],
               ),
+
+// DAILY SPENDING PROGRESS
+Align(
+  alignment: Alignment.centerLeft,
+  child: Text(
+    'Daily Spending Limit',
+    style: Theme.of(context).textTheme.titleMedium,
+  ),
+),
+const SizedBox(height: 8),
+
+LinearProgressIndicator(
+  value: expenseProvider.dailyProgress,
+  minHeight: 10,
+  color: expenseProvider.isDailyLimitExceeded
+      ? Colors.red
+      : Colors.green,
+),
+
+const SizedBox(height: 6),
+
+Row(
+  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  children: [
+    Text(
+      'RM ${expenseProvider.dailyExpenses.toStringAsFixed(2)} spent',
+    ),
+    Text(
+      'RM ${(expenseProvider.budget?.dailyLimit ?? 0).toStringAsFixed(2)} limit',
+    ),
+  ],
+),
+
+if (expenseProvider.isDailyLimitExceeded)
+  const Text(
+    'Warning: Daily limit exceeded!',
+    style: TextStyle(color: Colors.red),
+  ),
+
+const SizedBox(height: 24),
+
+// MONTHLY SPENDING PROGRESS
+Align(
+  alignment: Alignment.centerLeft,
+  child: Text(
+    'Monthly Spending Limit',
+    style: Theme.of(context).textTheme.titleMedium,
+  ),
+),
+const SizedBox(height: 8),
+
+LinearProgressIndicator(
+  value: expenseProvider.monthlyProgress,
+  minHeight: 10,
+  color: expenseProvider.isMonthlyLimitExceeded
+      ? Colors.red
+      : Colors.green,
+),
+
+const SizedBox(height: 6),
+
+Row(
+  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  children: [
+    Text(
+      'RM ${expenseProvider.monthlyExpenses.toStringAsFixed(2)} spent',
+    ),
+    Text(
+      'RM ${(expenseProvider.budget?.amount ?? 0).toStringAsFixed(2)} limit',
+    ),
+  ],
+),
+
+if (expenseProvider.isMonthlyLimitExceeded)
+  const Text(
+    'Warning: Monthly limit exceeded!',
+    style: TextStyle(color: Colors.red),
+  ),
+
+const SizedBox(height: 24),
+
               const SizedBox(height: 20),
               ElevatedButton(
                 onPressed: () {
