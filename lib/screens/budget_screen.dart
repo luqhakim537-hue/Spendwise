@@ -10,6 +10,7 @@ import 'calendar_screen.dart';
 import 'profile_screen.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/exit_confirmation_scope.dart';
+import '../services/notification_service.dart';
 
 class BudgetScreen extends StatefulWidget {
   const BudgetScreen({super.key});
@@ -80,29 +81,29 @@ void dispose() {
         child: Column(
           children: [
             
-TextField(
-  controller: _dailyController,
-  decoration: const InputDecoration(
-    labelText: 'Daily Spending Limit',
-    prefixText: 'RM ',
-  ),
-  keyboardType: const TextInputType.numberWithOptions(
-    decimal: true,
-  ),
-),
+    TextField(
+      controller: _dailyController,
+      decoration: const InputDecoration(
+        labelText: 'Daily Spending Limit',
+        prefixText: 'RM ',
+      ),
+      keyboardType: const TextInputType.numberWithOptions(
+        decimal: true,
+      ),
+    ),
 
-const SizedBox(height: 20),
+    const SizedBox(height: 20),
 
-TextField(
-  controller: _amountController,
-  decoration: const InputDecoration(
-    labelText: 'Monthly Spending Limit',
-    prefixText: 'RM ',
-  ),
-  keyboardType: const TextInputType.numberWithOptions(
-    decimal: true,
-  ),
-),
+    TextField(
+      controller: _amountController,
+      decoration: const InputDecoration(
+        labelText: 'Monthly Spending Limit',
+        prefixText: 'RM ',
+      ),
+      keyboardType: const TextInputType.numberWithOptions(
+      decimal: true,
+      ),
+    ),
 
             const SizedBox(height: 20),
             ElevatedButton(
@@ -170,6 +171,8 @@ Future<void> _setBudget() async {
   );
 
   await context.read<ExpenseProvider>().setBudget(budget);
+  
+  await NotificationService.instance.requestPermissions();
 
   if (!context.mounted) return;
 

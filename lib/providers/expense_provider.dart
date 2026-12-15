@@ -5,11 +5,13 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../models/budget.dart';
 import '../models/expense.dart';
+import '../services/notification_service.dart';
 
 class ExpenseProvider with ChangeNotifier {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
   StreamSubscription<User?>? _authSubscription;
+  final Set<String> _sentAlertKeys = {};
 
   List<Expense> _expenses = [];
   Budget? _budget;
@@ -109,6 +111,14 @@ bool get isMonthlyLimitExceeded {
     final snapshot = await _firestore.collection('users').doc(_userId).get();
     final data = snapshot.data();
 
+    _sentAlertKeys.clear();
+
+    if (data != null && data['budgetAlertKeys'] is List) {
+      _sentAlertKeys.addAll(
+        (data['budgetAlertKeys'] as List).cast<String>(),
+      );
+    }
+
     _expenses = [];
     _budget = null;
 
@@ -150,11 +160,33 @@ bool get isMonthlyLimitExceeded {
     }
   }
 
+  
   Future<void> addExpense(Expense expense) async {
+    final previousDaily = dailyExpenses;
+    final previousMonthly = monthlyExpenses;
+
     _expenses.add(expense);
+
     await _saveExpenses();
+
+    // Only check alerts for expenses dated today.
+    final now = DateTime.now();
+
+    final isToday =
+      expense.date.year == now.year &&
+      expense.date.month == now.month &&
+      expense.date.day == now.day;
+
+    if (isToday) {
+      await _checkBudgetAlerts(
+        previousDaily: previousDaily,
+        previousMonthly: previousMonthly,
+      );
+    }
+
     notifyListeners();
   }
+
 
   Future<void> deleteExpense(Expense expense) async {
     _expenses.remove(expense);
@@ -183,4 +215,101 @@ bool get isMonthlyLimitExceeded {
       return expenseDay == targetDay;
     }).toList();
   }
+
+
+Future<void> _checkSingleLimit({
+  required String type,
+  required double before,
+  required double after,
+  required double limit,
+  required String periodKey,
+}) async {
+  if (limit <= 0) return;
+
+  String? level;
+  late String title;
+  late String body;
+
+  if (before <= limit && after > limit) {
+    level = 'exceeded';
+    title = '$type Spending Limit Exceeded!';
+    body =
+        'You spent RM ${after.toStringAsFixed(2)}. '
+        'You are RM ${(after - limit).toStringAsFixed(2)} '
+        'over your limit.';
+  } else if (before < limit && after >= limit) {
+    level = 'reached';
+    title = '$type Spending Limit Reached!';
+    body =
+        'You have reached your $type spending limit of '
+        'RM ${limit.toStringAsFixed(2)}.';
+  } else if (before < limit * 0.8 && after >= limit * 0.8) {
+    level = 'warning';
+    title = '$type Budget Warning';
+    body =
+        'You have used 80% of your $type budget. '
+        'Total spent: RM ${after.toStringAsFixed(2)}.';
+  }
+
+  if (level == null) return;
+
+  final alertKey =
+      '${type}_${periodKey}_${level}_${limit.toStringAsFixed(2)}';
+
+  if (_sentAlertKeys.contains(alertKey)) return;
+
+  if (_userId == null) return;
+
+  // Save the alert key first to prevent duplicate notifications.
+  await _firestore.collection('users').doc(_userId).set(
+    {
+      'budgetAlertKeys': FieldValue.arrayUnion([alertKey]),
+    },
+    SetOptions(merge: true),
+  );
+
+  _sentAlertKeys.add(alertKey);
+
+  final notificationId = DateTime.now()
+      .millisecondsSinceEpoch
+      .remainder(2147483647);
+
+  await NotificationService.instance.showBudgetAlert(
+    title: title,
+    body: body,
+    id: notificationId,
+  );
+}
+
+  Future<void> _checkBudgetAlerts({
+    required double previousDaily,
+    required double previousMonthly,
+  }) async {
+    if (_budget == null) return;
+
+    final now = DateTime.now();
+
+    final dailyKey =
+      '${now.year}-${now.month}-${now.day}';
+
+    final monthlyKey =
+      '${now.year}-${now.month}';
+
+    await _checkSingleLimit(
+      type: 'Daily',
+      before: previousDaily,
+      after: dailyExpenses,
+      limit: _budget!.dailyLimit,
+      periodKey: dailyKey,
+    );
+
+    await _checkSingleLimit(
+      type: 'Monthly',
+      before: previousMonthly,
+      after: monthlyExpenses,
+      limit: _budget!.amount,
+      periodKey: monthlyKey,
+    );
+  }
+
 }
